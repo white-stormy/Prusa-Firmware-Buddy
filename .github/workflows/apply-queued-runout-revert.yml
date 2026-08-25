@@ -1,0 +1,37 @@
+name: Apply queued filament runout revert
+
+on:
+  push:
+    branches:
+      - core-one-queued-runout-v6.8.1
+
+permissions:
+  contents: write
+
+jobs:
+  apply-revert:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: core-one-queued-runout-v6.8.1
+      - name: Restore pre-immediate-stop runout behavior
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('src/feature/filament_sensor/filament_sensors_handler.cpp')
+          s = p.read_text()
+          old = 'marlin_server::gcode_interrupt(GCodeLiteral { .gcode = "M600 A" }); // change filament'
+          new = 'marlin_server::inject(GCodeLiteral { .gcode = "M600 A" }); // change filament'
+          if old not in s:
+              raise SystemExit('Expected gcode_interrupt runout line not found')
+          p.write_text(s.replace(old, new, 1))
+          PY
+      - name: Commit revert
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/feature/filament_sensor/filament_sensors_handler.cpp
+          git commit -m "fsensors: restore queued filament runout handling"
+          git push
