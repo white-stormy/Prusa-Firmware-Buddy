@@ -1,0 +1,44 @@
+name: Build CORE One queued-runout firmware
+
+on:
+  push:
+    branches:
+      - core-one-queued-runout-v6.8.1
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-venv git curl unzip xz-utils build-essential
+
+      - name: Build CORE One release firmware
+        run: |
+          python3 utils/build.py \
+            --preset coreone \
+            --build-type release \
+            --bootloader yes \
+            --final \
+            --products-dir build/products
+
+      - name: Show build products
+        if: always()
+        run: |
+          find build -maxdepth 3 -type f | sort || true
+
+      - name: Upload firmware products
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-one-6.8.1-queued-runout
+          path: build/products/**
+          if-no-files-found: error
